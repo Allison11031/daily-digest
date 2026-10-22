@@ -1,0 +1,39 @@
+name: Daily Digest
+
+on:
+  schedule:
+    - cron: "0 0 * * *"   # UTC 00:00 = 台灣時間早上 8:00
+  workflow_dispatch:       # 允許手動觸發
+
+permissions:
+  contents: write          # 允許把新資料寫回儲存庫
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 下載程式碼
+        uses: actions/checkout@v4
+
+      - name: 安裝 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安裝套件
+        run: pip install -r requirements.txt
+
+      - name: 執行抓取
+        run: python fetch_news.py
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          TZ: Asia/Taipei
+
+      - name: 把資料存回儲存庫
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add data/
+          git diff --staged --quiet || git commit -m "daily data $(date +%F)"
+          git push

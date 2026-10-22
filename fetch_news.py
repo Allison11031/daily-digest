@@ -1,9 +1,17 @@
 import re
 import os
+import html
+import smtplib
 from datetime import datetime
+from email.message import EmailMessage
 
 import feedparser
 import pandas as pd
+
+from dotenv import load_dotenv   # ← 新增
+
+load_dotenv()                     # ← 新增：讀取 .env 裡的設定
+
 
 # ===== 設定區：要抓的來源 =====
 # 類型 "news"：全部保留；類型 "tech"：只保留有命中關鍵字的
@@ -88,3 +96,47 @@ print(f"其中新文章：{len(new_df)} 則")
 all_df.to_csv(all_path, index=False, encoding="utf-8-sig")
 new_df.to_csv(f"data/digest_{today}.csv", index=False, encoding="utf-8-sig")
 print(f"已存檔：data/digest_{today}.csv")
+
+
+# ===== 寄送 Email =====
+gmail_user = os.environ.get("GMAIL_USER")
+gmail_password = os.environ.get("GMAIL_APP_PASSWORD")
+mail_to = os.environ.get("MAIL_TO", gmail_user)   # 沒設定就寄給自己
+
+if gmail_user and gmail_password:
+    body = f"<h2>📰 {today} 每日摘要（共 {len(new_df)} 則新文章）</h2>"
+
+    if len(new_df) == 0:
+        body += "<p>今天沒有新文章。</p>"
+
+    for source_type in ["news", "tech"]:
+        part = new_df[new_df["類型"] == source_type]
+        if len(part) == 0:
+            continue
+        header = "🌍 國際新聞" if source_type == "news" else "💻 數據與技術"
+        body += f"<h3>{header}</h3><ul>"
+        for _, row in part.iterrows():
+            title = html.escape(str(row["標題"]))
+            summary = html.escape(str(row["摘要"]))[:200]
+            label = f"[{row['分類']}] " if row["分類"] else ""
+            body += (
+                f'<li style="margin-bottom:10px">'
+                f'<b>{label}</b><a href="{row["連結"]}">{title}</a><br>'
+                f'<span style="color:#666;font-size:13px">{summary}</span>'
+                f'</li>'
+            )
+        body += "</ul>"
+
+    msg = EmailMessage()
+    msg["Subject"] = f"每日摘要 {today}"
+    msg["From"] = gmail_user
+    msg["To"] = mail_to
+    msg.set_content("請使用支援 HTML 的信箱檢視此信件。")
+    msg.add_alternative(body, subtype="html")
+
+    with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
+        server.login(gmail_user, gmail_password)
+        server.send_message(msg)
+    print("Email 已寄出")
+else:
+    print("未設定 Email，略過寄送")
