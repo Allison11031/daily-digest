@@ -29,6 +29,7 @@ jobs:
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           TZ: Asia/Taipei
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
 
       - name: 把資料存回儲存庫
         run: |
